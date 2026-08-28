@@ -1,0 +1,69 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this is
+
+Hacker News 신규 글을 30분마다 수집 → 제목 한국어 번역 + 링크 본문 LLM 요약 →
+실행 회차마다 다이제스트 1건을 Synology Chat webhook으로 전송하는 백엔드 서비스.
+웹 UI 없음. 백엔드는 `server/` 하나뿐.
+
+## Commands
+
+`server/` 기준:
+
+```bash
+npm install
+npm start          # src/server.js — /health 서버 + 내부 크론
+npm run once       # 파이프라인 1회 실행 후 종료
+npm test           # node --test --test-concurrency=1 (테스트 MongoDB 필요)
+```
+
+단일 테스트 파일:
+
+```bash
+node --test test/pipeline.test.js
+```
+
+테스트 환경변수는 `server/.env.test` (gitignore). 로드 후 실행:
+
+```bash
+cd server
+set -a && source .env.test && set +a
+npm test
+```
+
+lint 스크립트는 없다.
+
+## Architecture
+
+계층: **pipeline → models → db**. `services/`는 주입되는 부수효과 협력자.
+
+- `src/app.js` — `buildApp()` → Fastify 인스턴스, `GET /health`만. 네트워크/DB/크론 없음 → 테스트 가능.
+- `src/wire.js` — `buildPipeline()`: env 검증 → Mongo 연결 → 인덱스 보장 → 실제 deps로 `createPipeline`. `server.js`와 `runOnce.js`가 공유.
+- `src/server.js` — 실행 엔트리. `buildPipeline` + `buildApp` listen + `startCron`. `RUN_ON_START=true`면 기동 직후 1회 실행.
+- `src/runOnce.js` — `npm run once`. 파이프라인 1회 실행 후 `closeMongo`.
+- `src/pipeline.js` — `createPipeline(deps).runOnce()`: `newstories.json` → 중복 제거(`models.selectToProcess`) → 항목별 본문 추출/요약 → `upsertSummarized` → `listPending` → `chatNotifier.sendDigest` → `markSent`.
+- `src/models/items.js` — `items` 컬렉션. `_id` = HN 스토리 id (Number). 상태: `summarized` → `sent`, 실패 `failed`(retryCount<3) → `dead`.
+- `src/db/mongo.js` — 지연 초기화 Mongo 싱글턴 (`connectMongo`/`getDb`/`closeMongo`).
+- `src/services/hnClient.js` — HN Firebase API. 요청당 1회 재시도.
+- `src/services/articleExtractor.js` — `@extractus/article-extractor`. 실패/빈 본문 시 `null` (throw 안 함).
+- `src/services/llmClient.js` — OpenAI SDK 클라이언트. **OpenAI 호환 Chat Completions, Anthropic 아님.**
+- `src/services/summarizer.js` — 강제 tool-call `summarize_article` → `{ titleKo, summaryKo }`. 1회 재시도.
+- `src/services/digestFormat.js` — `formatDigest(items, now)` → 메시지 문자열 배열 (순수). Synology Chat 링크 마크업 `<url|label>`.
+- `src/services/chatNotifier.js` — 다이제스트를 webhook에 `payload=<json>` urlencoded POST.
+- `src/cron.js` — `guardReentrancy` (비재진입) + `startCron` (node-cron).
+
+## LLM provider note
+
+`eng`와 동일하게 **OpenAI 호환 Chat Completions API**를 쓴다 (Anthropic/Claude 아님).
+`llmClient.js` / `summarizer.js`를 수정할 때 Anthropic SDK 관례를 가정하지 말 것.
+
+## Docs
+
+`docs/superpowers/specs/` 와 `docs/superpowers/plans/` 에 원 설계 스펙과 구현 계획이 있다.
+현재 상태의 기준은 코드다.
+
+## Commit Convention
+
+한국어 선호: `[타입] 메시지` — `feat`, `fix`, `refactor`, `chore`, `docs`, `test`, `build`. 관심사당 커밋 하나.
