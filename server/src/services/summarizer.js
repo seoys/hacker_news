@@ -36,7 +36,11 @@ function parseToolResponse(response) {
   if (!titleKo || !summaryKo) {
     throw new Error('titleKo/summaryKo missing in tool call arguments');
   }
-  return { titleKo, summaryKo };
+  // Belt-and-braces: cap the summary so a runaway model response can't produce
+  // an oversize digest block downstream. titleKo is left untouched.
+  const cappedSummaryKo =
+    summaryKo.length > 2000 ? summaryKo.slice(0, 2000).trimEnd() + '…' : summaryKo;
+  return { titleKo, summaryKo: cappedSummaryKo };
 }
 
 export function createSummarizer({ client, model }) {
@@ -68,7 +72,7 @@ export function createSummarizer({ client, model }) {
       try {
         return await callOnce(input);
       } catch (second) {
-        throw new Error(`Summarization failed after retry: ${second.message}`);
+        throw new Error(`Summarization failed after retry: ${second.message}`, { cause: second });
       }
     }
   };

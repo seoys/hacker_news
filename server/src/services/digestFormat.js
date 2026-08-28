@@ -1,3 +1,5 @@
+import { truncate } from '../util/html.js';
+
 function fmtKst(now) {
   const d = new Date(now.getTime() + 9 * 60 * 60 * 1000);
   const p = (n) => String(n).padStart(2, '0');
@@ -35,14 +37,21 @@ export function formatDigest(items, now = new Date(), { maxChars = 3500 } = {}) 
   let current = header;
 
   items.forEach((item, i) => {
-    const block = itemBlock(item, i + 1);
-    if (current && `${current}\n\n${block}`.length > maxChars) {
-      messages.push(current);
-      current = '';
+    // Hard-cap each block so one oversize item can never produce a message
+    // Synology rejects (which would wedge delivery on every later run).
+    const block = truncate(itemBlock(item, i + 1), maxChars - 2);
+    const candidate = `${current}\n\n${block}`;
+    if (candidate.length > maxChars && current !== header) {
+      // Overflow between blocks: close this message, start a fresh one.
+      messages.push(truncate(current, maxChars - 1));
+      current = block;
+    } else {
+      // Fits — or `current` is still just the header, in which case we append
+      // the (already length-capped) block rather than emit a header-only message.
+      current = candidate;
     }
-    current = current ? `${current}\n\n${block}` : block;
   });
 
-  if (current) messages.push(current);
+  if (current !== header) messages.push(truncate(current, maxChars - 1));
   return messages;
 }

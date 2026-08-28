@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { guardReentrancy } from '../src/cron.js';
+import { guardReentrancy, startCron } from '../src/cron.js';
 
 const noopLogger = { info() {}, warn() {}, error() {} };
 
@@ -36,4 +36,13 @@ test('swallows task errors and logs them', async () => {
   await guarded();              // must not reject
   assert.equal(errors.length, 1);
   assert.match(errors[0], /boom/);
+});
+
+test('startCron schedules the passed task as-is (no internal guard wrap)', async () => {
+  // New contract: startCron does not wrap. Caller passes an already-guarded fn.
+  let calls = 0;
+  const handle = startCron({ cronExpr: '* * * * * *', task: () => { calls += 1; } });
+  await new Promise((r) => setTimeout(r, 1100));
+  handle.stop();
+  assert.ok(calls >= 1, `expected the task to fire at least once, got ${calls}`);
 });

@@ -1,6 +1,6 @@
 import 'dotenv/config';
 import { buildApp } from './app.js';
-import { startCron } from './cron.js';
+import { guardReentrancy, startCron } from './cron.js';
 import { buildPipeline } from './wire.js';
 import { logger } from './util/logger.js';
 
@@ -12,11 +12,15 @@ async function main() {
   await app.listen({ port, host: '0.0.0.0' });
 
   const cronExpr = process.env.HN_CRON || '*/30 * * * *';
-  startCron({ cronExpr, task: () => pipeline.runOnce(), logger });
+  // One shared guarded task: the cron tick and the RUN_ON_START run go through
+  // the same reentrancy guard, so they can never run concurrently.
+  const task = guardReentrancy(() => pipeline.runOnce(), logger);
+  startCron({ cronExpr, task });
   logger.info(`hacker-news-digest up on :${port}, cron "${cronExpr}"`);
 
   if (process.env.RUN_ON_START === 'true') {
-    pipeline.runOnce().catch((err) => logger.error(`initial run failed: ${err.message}`));
+    // guardReentrancy swallows errors, so this never rejects; .catch is belt-and-braces.
+    task().catch(() => {});
   }
 }
 

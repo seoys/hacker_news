@@ -18,7 +18,10 @@ export function guardReentrancy(task, logger) {
   };
 }
 
-export function startCron({ cronExpr, task, logger }) {
-  const job = cron.schedule(cronExpr, guardReentrancy(task, logger));
+// Schedules `task` exactly as passed — it does NOT wrap it. The caller is
+// responsible for reentrancy: pass an already-guarded fn (see guardReentrancy)
+// so a startup run and the first tick can share one guard.
+export function startCron({ cronExpr, task }) {
+  const job = cron.schedule(cronExpr, task);
   return { stop: () => job.stop() };
 }

@@ -48,3 +48,17 @@ test('splits into multiple messages when maxChars is exceeded', () => {
   assert.ok(!msgs[1].startsWith('📰'));
   assert.ok(msgs.every((m) => m.length <= 400 || m.split('\n\n').length === 2));
 });
+
+test('a single oversize block is hard-capped and never yields a header-only message', () => {
+  const headerText = '📰 **Hacker News 신규 1건** · 2026-08-29 14:30';
+  const msgs = formatDigest([item({ summaryKo: 'x'.repeat(5000) })], NOW, { maxChars: 400 });
+  assert.ok(msgs.length >= 1);
+  assert.ok(
+    msgs.every((m) => m.length <= 400),
+    `oversize message(s): ${msgs.map((m) => m.length).join(',')}`,
+  );
+  // no message is just the header (or a header-only line with no block content)
+  assert.ok(msgs.every((m) => m !== headerText));
+  assert.ok(msgs.every((m) => m.includes('\n')));
+  assert.match(msgs[0], /^📰/); // first message still carries the header
+});

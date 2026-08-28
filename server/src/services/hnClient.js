@@ -28,7 +28,7 @@ export function createHnClient({
       try {
         return await attempt(path, opts);
       } catch (second) {
-        throw new Error(`HN ${path} failed after retry: ${second.message}`);
+        throw new Error(`HN ${path} failed after retry: ${second.message}`, { cause: second });
       }
     }
   }
