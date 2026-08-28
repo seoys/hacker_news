@@ -50,7 +50,7 @@ npm test
 ## 배포 (Docker)
 
 ```bash
-cp .env.example .env   # 실제 값 입력
+cp server/.env.example .env   # 실제 값 입력
 docker compose up -d --build
 ```
 

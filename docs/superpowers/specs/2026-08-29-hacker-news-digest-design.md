@@ -221,7 +221,7 @@ HN 스토리 id를 `_id`로 사용한다 (업서트 자연키 = 중복 방지).
 - `createChatNotifier({ webhookUrl })` → `sendDigest(items)`.
 - Synology Chat incoming webhook: `POST`, `Content-Type:
   application/x-www-form-urlencoded`, body `payload=<JSON>` 이고 JSON은 `{ "text": "..." }`.
-- 응답이 2xx가 아니거나 Synology 응답 body의 `success !== true`면 throw.
+- 응답이 2xx가 아니거나 Synology 응답 body의 `success === false`면 throw (Synology는 본문 없는 200을 자주 반환하므로 의도적으로 관대하게 처리).
 - 메시지가 너무 길면 (>3500자) 항목 경계로 나눠 여러 `payload`를 순차 전송. 모든
   분할 전송이 성공해야 전체 성공으로 간주.
 
@@ -279,7 +279,7 @@ Synology Chat은 Slack식 링크 마크업 `<url|label>`, `**bold**`, `\n`을 �
 외부(별도 컨테이너 또는 NAS 패키지)에 이미 떠 있다고 가정하고 `MONGODB_URI`로 연결.
 
 ```bash
-cp .env.example .env   # 실제 값 채우기
+cp server/.env.example .env   # 실제 값 채우기
 docker compose up -d --build
 ```
 
