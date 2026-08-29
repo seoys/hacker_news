@@ -33,7 +33,7 @@ export async function buildPipeline() {
   const maxContentChars = Number(process.env.MAX_CONTENT_CHARS) || 6000;
 
   return createPipeline({
-    hnClient: createHnClient({ timeoutMs }),
+    hnClient: createHnClient({ timeoutMs, source: process.env.HN_SOURCE || 'top' }),
     articleExtractor: createArticleExtractor({ timeoutMs, maxChars: maxContentChars }),
     summarizer: createSummarizer({ client: createLLMClient(), model: process.env.OPENAI_MODEL }),
     chatNotifier: createChatNotifier({ webhookUrl: process.env.CHAT_WEBHOOK_HN }),

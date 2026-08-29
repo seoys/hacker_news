@@ -1,10 +1,21 @@
 const DEFAULT_BASE = 'https://hacker-news.firebaseio.com/v0';
 
+// HN story-list sources. `top` = front-page ranked (community-filtered),
+// `new` = raw chronological firehose, `best` = highest-scoring recent.
+const SOURCE_PATHS = {
+  top: '/topstories.json',
+  new: '/newstories.json',
+  best: '/beststories.json',
+};
+
 export function createHnClient({
   baseUrl = DEFAULT_BASE,
   timeoutMs = 10000,
+  source = 'top',
   fetchImpl = fetch,
 } = {}) {
+  const listPath = SOURCE_PATHS[source] || SOURCE_PATHS.top;
+
   async function attempt(path, { expectArray = false } = {}) {
     const ac = new AbortController();
     const timer = setTimeout(() => ac.abort(), timeoutMs);
@@ -34,8 +45,8 @@ export function createHnClient({
   }
 
   return {
-    async fetchNewestIds() {
-      return getJson('/newstories.json', { expectArray: true });
+    async fetchStoryIds() {
+      return getJson(listPath, { expectArray: true });
     },
     async fetchItem(id) {
       return getJson(`/item/${id}.json`);

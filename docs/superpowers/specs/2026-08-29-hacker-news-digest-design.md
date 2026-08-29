@@ -33,8 +33,8 @@ LLM으로 한국어 요약한 뒤, 실행 회차마다 다이제스트 메시지
 
 채택: **HN 공식 API + 최소 Fastify + 내부 크론**.
 
-- 크롤링은 `news.ycombinator.com/newest` HTML 파싱 대신 HN Firebase API
-  (`newstories.json`, `item/{id}.json`) 사용. 결과 데이터(`url`, `title`, `by`,
+- 크롤링은 HTML 파싱 대신 HN Firebase API (`topstories.json`(기본) / `newstories.json` /
+  `beststories.json` `HN_SOURCE`로 선택, `item/{id}.json`) 사용. 결과 데이터(`url`, `title`, `by`,
   `time`, `kids`)는 동일하며 마크업 변경에 깨지지 않는다.
 - `eng/server`의 `buildApp()` / `server.js` 분리 구조를 그대로 따른다. `app.js`와
   `pipeline.js`는 순수하게 주입된 협력자(services)로만 동작해 fake 주입 테스트가
@@ -87,6 +87,7 @@ hacker_news/
 | `OPENAI_BASE_URL` | — | LLM 엔드포인트 |
 | `OPENAI_MODEL` | — | 번역+요약 공용 모델 |
 | `CHAT_WEBHOOK_HN` | — | Slack incoming webhook URL (시크릿) |
+| `HN_SOURCE` | `top` | HN 스토리 목록 소스: `top` / `new` / `best` |
 | `HN_CRON` | `*/30 * * * *` | 크론 식 |
 | `HN_BATCH_LIMIT` | `30` | 실행당 신규 처리 상한 |
 | `FETCH_TIMEOUT_MS` | `10000` | 본문/HN fetch 타임아웃 (ms) |
@@ -156,7 +157,7 @@ HN 스토리 id를 `_id`로 사용한다 (업서트 자연키 = 중복 방지).
 
 `server.js`의 크론이 `HN_CRON` 주기로 호출.
 
-1. **크롤**: `hnClient.fetchNewestIds()` → `newstories.json`에서 최신 id 배열 (최대
+1. **크롤**: `hnClient.fetchStoryIds()` → 소스(`HN_SOURCE`, 기본 topstories)에서 id 배열 (최대
    500). 네트워크 실패 시 로그 남기고 **run 중단** (메시지 없음).
 2. **중복 제거**: `models.selectToProcess(ids, HN_BATCH_LIMIT)`.
    - 500개 최신 목록 **전체**를 대상으로 이미 본 id 제거.
@@ -194,7 +195,7 @@ HN 스토리 id를 `_id`로 사용한다 (업서트 자연키 = 중복 방지).
 
 ### hnClient.js
 - base `https://hacker-news.firebaseio.com/v0`, `fetch` 사용.
-- `fetchNewestIds()` → `GET /newstories.json` → Number 배열.
+- `fetchStoryIds()` → `GET /{top,new,best}stories.json` (`source` 옵션, 기본 `top`) → Number 배열.
 - `fetchItem(id)` → `GET /item/{id}.json` → 객체.
 - `FETCH_TIMEOUT_MS` 타임아웃 (`AbortController`). 실패 시 1회 재시도 후 throw
   (`eng`의 `visionExtract` 재시도 패턴).
@@ -286,6 +287,6 @@ docker compose up -d --build
 
 ## 13. 오픈 이슈 / 향후
 
-- HN API의 `newstories.json`은 500개 상한. 유입 폭증 시 누락 가능 (§7 참고).
+- HN API 스토리 목록은 500개 상한. 유입 폭증 시 누락 가능 (§7 참고).
 - 요약 품질은 `OPENAI_MODEL` 선택에 좌우됨. 초기엔 저비용 모델로 시작해 조정.
 - 필요 시 나중에 조회 API나 재전송 커맨드를 추가할 수 있으나 현재 범위 밖.

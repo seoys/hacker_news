@@ -43,10 +43,10 @@ lint 스크립트는 없다.
 - `src/wire.js` — `buildPipeline()`: env 검증 → Mongo 연결 → 인덱스 보장 → 실제 deps로 `createPipeline`. `server.js`와 `runOnce.js`가 공유.
 - `src/server.js` — 실행 엔트리. `buildPipeline` + `buildApp` listen + `startCron`. `RUN_ON_START=true`면 기동 직후 1회 실행.
 - `src/runOnce.js` — `npm run once`. 파이프라인 1회 실행 후 `closeMongo`.
-- `src/pipeline.js` — `createPipeline(deps).runOnce()`: `newstories.json` → 중복 제거(`models.selectToProcess`) → 항목별 본문 추출/요약 → `upsertSummarized` → `listPending` → `chatNotifier.sendDigest` → `markSent`.
+- `src/pipeline.js` — `createPipeline(deps).runOnce()`: `hnClient.fetchStoryIds()` (기본 topstories) → 중복 제거(`models.selectToProcess`) → 항목별 본문 추출/요약 → `upsertSummarized` → `listPending` → `chatNotifier.sendDigest` → `markSent`.
 - `src/models/items.js` — `items` 컬렉션. `_id` = HN 스토리 id (Number). 상태: `summarized` → `sent`, 실패 `failed`(retryCount<3) → `dead`.
 - `src/db/mongo.js` — 지연 초기화 Mongo 싱글턴 (`connectMongo`/`getDb`/`closeMongo`).
-- `src/services/hnClient.js` — HN Firebase API. 요청당 1회 재시도.
+- `src/services/hnClient.js` — HN Firebase API. `fetchStoryIds()`(`source`: top/new/best) + `fetchItem(id)`. 요청당 1회 재시도.
 - `src/services/articleExtractor.js` — `@extractus/article-extractor`. 실패/빈 본문 시 `null` (throw 안 함).
 - `src/services/llmClient.js` — OpenAI SDK 클라이언트. **OpenAI 호환 Chat Completions, Anthropic 아님.**
 - `src/services/summarizer.js` — 강제 tool-call `summarize_article` → `{ titleKo, summaryKo }`. 1회 재시도.

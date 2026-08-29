@@ -57,16 +57,16 @@ export function createPipeline({
 
   return {
     async runOnce() {
-      let newestIds;
+      let storyIds;
       try {
-        newestIds = await hnClient.fetchNewestIds();
+        storyIds = await hnClient.fetchStoryIds();
       } catch (err) {
-        logger.error(`fetchNewestIds failed: ${err.message}`);
+        logger.error(`fetchStoryIds failed: ${err.message}`);
         return { processed: 0, sent: 0, failed: 0, aborted: true };
       }
 
-      const toProcess = await models.selectToProcess(newestIds, batchLimit);
-      logger.info(`newest=${newestIds.length} toProcess=${toProcess.length}`);
+      const toProcess = await models.selectToProcess(storyIds, batchLimit);
+      logger.info(`storyIds=${storyIds.length} toProcess=${toProcess.length}`);
 
       const outcomes = await mapLimit(toProcess, concurrency, async (id) => {
         try {

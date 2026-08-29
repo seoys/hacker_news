@@ -20,11 +20,27 @@ function fakeFetch(script) {
   return fn;
 }
 
-test('fetchNewestIds returns the id array', async () => {
+test('fetchStoryIds returns the id array from topstories by default', async () => {
   const fetchImpl = fakeFetch([{ body: [3, 2, 1] }]);
   const client = createHnClient({ fetchImpl });
-  assert.deepEqual(await client.fetchNewestIds(), [3, 2, 1]);
-  assert.match(fetchImpl.calls[0], /\/newstories\.json$/);
+  assert.deepEqual(await client.fetchStoryIds(), [3, 2, 1]);
+  assert.match(fetchImpl.calls[0], /\/topstories\.json$/);
+});
+
+test('source: "new" hits newstories, "best" hits beststories', async () => {
+  const newFetch = fakeFetch([{ body: [1] }]);
+  await createHnClient({ fetchImpl: newFetch, source: 'new' }).fetchStoryIds();
+  assert.match(newFetch.calls[0], /\/newstories\.json$/);
+
+  const bestFetch = fakeFetch([{ body: [1] }]);
+  await createHnClient({ fetchImpl: bestFetch, source: 'best' }).fetchStoryIds();
+  assert.match(bestFetch.calls[0], /\/beststories\.json$/);
+});
+
+test('an unknown source falls back to topstories', async () => {
+  const fetchImpl = fakeFetch([{ body: [1] }]);
+  await createHnClient({ fetchImpl, source: 'bogus' }).fetchStoryIds();
+  assert.match(fetchImpl.calls[0], /\/topstories\.json$/);
 });
 
 test('fetchItem hits the item endpoint', async () => {
@@ -37,14 +53,14 @@ test('fetchItem hits the item endpoint', async () => {
 test('a failing request is retried once then succeeds', async () => {
   const fetchImpl = fakeFetch([new Error('network'), { body: [1] }]);
   const client = createHnClient({ fetchImpl });
-  assert.deepEqual(await client.fetchNewestIds(), [1]);
+  assert.deepEqual(await client.fetchStoryIds(), [1]);
   assert.equal(fetchImpl.calls.length, 2);
 });
 
 test('two consecutive failures throw', async () => {
   const fetchImpl = fakeFetch([new Error('a'), new Error('b')]);
   const client = createHnClient({ fetchImpl });
-  await assert.rejects(() => client.fetchNewestIds(), /failed after retry/);
+  await assert.rejects(() => client.fetchStoryIds(), /failed after retry/);
 });
 
 test('non-ok HTTP status is treated as failure', async () => {
@@ -53,8 +69,8 @@ test('non-ok HTTP status is treated as failure', async () => {
   await assert.rejects(() => client.fetchItem(1), /failed after retry/);
 });
 
-test('fetchNewestIds throws if body is not an array', async () => {
+test('fetchStoryIds throws if body is not an array', async () => {
   const fetchImpl = fakeFetch([{ body: null }, { body: null }]);
   const client = createHnClient({ fetchImpl });
-  await assert.rejects(() => client.fetchNewestIds(), /failed after retry/);
+  await assert.rejects(() => client.fetchStoryIds(), /failed after retry/);
 });

@@ -42,7 +42,7 @@ function fakeModels() {
 function baseDeps(over = {}) {
   return {
     hnClient: {
-      fetchNewestIds: async () => [1, 2],
+      fetchStoryIds: async () => [1, 2],
       fetchItem: async (id) => ({ id, type: 'story', title: `T${id}`, url: `https://x/${id}`, by: 'a', time: 1 }),
     },
     articleExtractor: async () => ({ text: 'body', siteName: 'x' }),
@@ -74,7 +74,7 @@ test('happy path: summarizes all, sends one digest, marks sent', async () => {
 test('non-story items are skipped', async () => {
   const deps = baseDeps({
     hnClient: {
-      fetchNewestIds: async () => [1, 2],
+      fetchStoryIds: async () => [1, 2],
       fetchItem: async (id) => (id === 1
         ? { id: 1, type: 'comment' }
         : { id: 2, type: 'story', title: 'T2', url: 'https://x/2' }),
@@ -88,7 +88,7 @@ test('non-story items are skipped', async () => {
 test('deleted/dead items are skipped', async () => {
   const deps = baseDeps({
     hnClient: {
-      fetchNewestIds: async () => [1, 2],
+      fetchStoryIds: async () => [1, 2],
       fetchItem: async (id) => (id === 1
         ? { id: 1, type: 'story', deleted: true }
         : { id: 2, type: 'story', title: 'T2', url: 'https://x/2' }),
@@ -130,7 +130,7 @@ test('items without url use the HN text field', async () => {
   const seen = [];
   const deps = baseDeps({
     hnClient: {
-      fetchNewestIds: async () => [1],
+      fetchStoryIds: async () => [1],
       fetchItem: async () => ({ id: 1, type: 'story', title: 'Ask HN', url: undefined, text: '<p>hello <b>there</b></p>' }),
     },
     summarizer: async (input) => { seen.push(input); return { titleKo: 'k', summaryKo: 's' }; },
@@ -140,9 +140,9 @@ test('items without url use the HN text field', async () => {
   assert.equal(seen[0].url, null);
 });
 
-test('fetchNewestIds failure aborts without side effects', async () => {
+test('fetchStoryIds failure aborts without side effects', async () => {
   const deps = baseDeps({
-    hnClient: { fetchNewestIds: async () => { throw new Error('offline'); }, fetchItem: async () => ({}) },
+    hnClient: { fetchStoryIds: async () => { throw new Error('offline'); }, fetchItem: async () => ({}) },
   });
   const res = await createPipeline(deps).runOnce();
   assert.deepEqual(res, { processed: 0, sent: 0, failed: 0, aborted: true });

@@ -40,7 +40,7 @@ npm test
 
 ## 동작
 
-1. `newstories.json`에서 최신 스토리 id 목록(최대 500)을 받는다.
+1. `topstories.json`(기본, `HN_SOURCE`로 `new`/`best` 선택 가능)에서 스토리 id 목록(최대 500)을 받는다.
 2. `items` 컬렉션에 이미 있는 id를 제외한다 (단, `failed` 且 retryCount<3은 재시도).
 3. 오래된 것부터 최대 `HN_BATCH_LIMIT`(기본 30)개를 처리: 링크 본문 추출 → LLM으로
    한국어 제목 번역 + 요약 → `items`에 `summarized`로 저장.
@@ -73,6 +73,7 @@ NAS 호스트에서 `curl http://<nas-ip>:PORT/health` 를 직접 하고 싶을 
 | `CHAT_WEBHOOK_HN` | ✅ | Slack incoming webhook URL (`https://hooks.slack.com/services/...`) |
 | `MONGO_NETWORK` | ✅ | 기존 MongoDB 컨테이너가 붙어있는 docker 네트워크 이름. 확인: `docker inspect mongo-container --format '{{json .NetworkSettings.Networks}}'` |
 | `MONGODB_DB` | | 기본 `hacker_news` |
+| `HN_SOURCE` | | `top`(기본) / `new` / `best` — HN 스토리 목록 소스 |
 | `HN_CRON` | | 기본 `*/30 * * * *` |
 | `HN_BATCH_LIMIT` | | 기본 `30` |
 | `FETCH_TIMEOUT_MS` | | 기본 `10000` |
