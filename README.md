@@ -51,16 +51,18 @@ npm test
 
 ```bash
 cp server/.env.example .env
-# .env 에 실제 값 입력하고, 아래 2개를 추가한다:
+# .env 에 실제 값 입력하고 아래를 추가한다:
 #   MONGO_NETWORK=<기존 MongoDB 컨테이너가 붙어있는 docker 네트워크 이름>
-#   HOST_PORT=9999
 docker compose up -d --build
 ```
 
-컨테이너는 `HOST_PORT`(기본 9999)에서 `/health`만 노출하고 크론은 내부에서 돈다.
+이 서비스는 **크론 워커라 인바운드 포트가 필요 없다.** `/health`는 컨테이너 내부
+`healthcheck`가 `127.0.0.1:9999`로 폴링하므로 포트를 공개하지 않아도 정상 동작한다.
+NAS 호스트에서 `curl http://<nas-ip>:PORT/health` 를 직접 하고 싶을 때만
+`docker-compose.yml`의 `ports:` 블록 주석을 해제하고 `.env`에 `HOST_PORT`를 넣는다.
+
 `docker-compose.yml`은 `mongo_net`(external)으로 기존 MongoDB 컨테이너의 네트워크에
 조인하므로, `MONGODB_URI`의 호스트를 그 컨테이너 이름(예: `mongo-container`)으로 쓸 수 있다.
-`healthcheck`가 `/health`를 폴링한다.
 
 ### 필요한 환경변수
 
@@ -76,7 +78,7 @@ docker compose up -d --build
 | `FETCH_TIMEOUT_MS` | | 기본 `10000` |
 | `MAX_CONTENT_CHARS` | | 기본 `6000` |
 | `FETCH_CONCURRENCY` | | 기본 `3` |
-| `HOST_PORT` | | 호스트 노출 포트, 기본 `9999` (컨테이너 내부는 항상 9999) |
+| `HOST_PORT` | | `ports:` 블록을 해제했을 때만 사용. 호스트 노출 포트, 기본 `9999` (컨테이너 내부는 항상 9999) |
 | `RUN_ON_START` | | `true`면 기동/재배포 직후 파이프라인 1회 즉시 실행 (재진입 가드로 안전). 배포 시 `true` 권장 |
 
 ## 배포 (Portainer + GitHub, Synology NAS)
@@ -117,8 +119,9 @@ Portainer가 clone할 때 쓴다.
 
 ```bash
 # NAS SSH 또는 Portainer 로그
-docker logs -f hacker-news-digest      # "hacker-news-digest up on :9999, cron ..." + run 로그
-curl http://<nas-ip>:9999/health       # {"status":"ok"}
+docker logs -f hacker-news-digest             # "hacker-news-digest up on :9999, cron ..." + run 로그
+docker inspect --format '{{.State.Health.Status}}' hacker-news-digest   # healthy
+# (ports: 블록을 해제한 경우) curl http://<nas-ip>:<HOST_PORT>/health   → {"status":"ok"}
 ```
 
 `RUN_ON_START=true`면 배포 직후 한 번 돌면서 Synology Chat 채널에 다이제스트가 도착한다.

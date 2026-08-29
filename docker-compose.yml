@@ -8,8 +8,11 @@ services:
     restart: unless-stopped
     # Portainer가 스택 "Environment variables"로 만든 .env, 또는 로컬 `cp .env.example .env`
     env_file: .env
-    ports:
-      - "${HOST_PORT:-9999}:9999"
+    # 이 서비스는 크론 워커라 인바운드 포트가 필요 없다. healthcheck는 컨테이너
+    # 내부에서 127.0.0.1:9999를 폴링하므로 포트 공개 없이도 동작한다.
+    # NAS 호스트에서 /health 를 직접 curl 하고 싶을 때만 아래 주석을 해제한다.
+    # ports:
+    #   - "${HOST_PORT:-9999}:9999"
     networks:
       - default
       - mongo_net
