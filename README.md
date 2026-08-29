@@ -47,15 +47,82 @@ npm test
 4. `summarized` 항목 전체를 다이제스트 메시지 하나로 묶어 Synology Chat webhook에
    POST하고, 성공하면 `sent`로 표시한다. webhook 실패 시 다음 회차에서 재전송한다.
 
-## 배포 (Docker)
+## 배포 (docker compose, 로컬/수동)
 
 ```bash
-cp server/.env.example .env   # 실제 값 입력
+cp server/.env.example .env
+# .env 에 실제 값 입력하고, 아래 2개를 추가한다:
+#   MONGO_NETWORK=<기존 MongoDB 컨테이너가 붙어있는 docker 네트워크 이름>
+#   HOST_PORT=9999
 docker compose up -d --build
 ```
 
-컨테이너는 `PORT`(기본 9999)에서 `/health`만 노출하고 크론은 내부에서 돈다. MongoDB는
-외부에 이미 떠 있다고 가정하고 `MONGODB_URI`로 연결한다.
+컨테이너는 `HOST_PORT`(기본 9999)에서 `/health`만 노출하고 크론은 내부에서 돈다.
+`docker-compose.yml`은 `mongo_net`(external)으로 기존 MongoDB 컨테이너의 네트워크에
+조인하므로, `MONGODB_URI`의 호스트를 그 컨테이너 이름(예: `mongo-container`)으로 쓸 수 있다.
+`healthcheck`가 `/health`를 폴링한다.
+
+### 필요한 환경변수
+
+| 변수 | 필수 | 설명 |
+|---|---|---|
+| `MONGODB_URI` | ✅ | 예 `mongodb://user:pass@mongo-container:27017/?authSource=admin` (URL 인코딩된 비밀번호) |
+| `OPENAI_API_KEY` / `OPENAI_BASE_URL` / `OPENAI_MODEL` | ✅ | OpenAI 호환 Chat Completions |
+| `CHAT_WEBHOOK_HN` | ✅ | Synology Chat incoming webhook URL |
+| `MONGO_NETWORK` | ✅ | 기존 MongoDB 컨테이너가 붙어있는 docker 네트워크 이름. 확인: `docker inspect mongo-container --format '{{json .NetworkSettings.Networks}}'` |
+| `MONGODB_DB` | | 기본 `hacker_news` |
+| `HN_CRON` | | 기본 `*/30 * * * *` |
+| `HN_BATCH_LIMIT` | | 기본 `30` |
+| `FETCH_TIMEOUT_MS` | | 기본 `10000` |
+| `MAX_CONTENT_CHARS` | | 기본 `6000` |
+| `FETCH_CONCURRENCY` | | 기본 `3` |
+| `HOST_PORT` | | 호스트 노출 포트, 기본 `9999` (컨테이너 내부는 항상 9999) |
+| `RUN_ON_START` | | `true`면 기동/재배포 직후 파이프라인 1회 즉시 실행 (재진입 가드로 안전). 배포 시 `true` 권장 |
+
+## 배포 (Portainer + GitHub, Synology NAS)
+
+Portainer의 git 기반 Stack으로 배포한다. 이미지는 NAS에서 빌드한다(`build: .`).
+
+**1. GitHub private repo에 push**
+
+```bash
+cd hacker_news
+git remote add origin https://github.com/<owner>/<repo>.git
+git push -u origin main
+```
+
+**2. GitHub Personal Access Token 발급** — fine-grained, 대상 repo에 `Contents: Read-only`.
+Portainer가 clone할 때 쓴다.
+
+**3. Portainer → Stacks → Add stack → "Git repository"**
+
+- **Repository URL**: `https://github.com/<owner>/<repo>.git`
+- **Repository reference**: `refs/heads/main`
+- **Compose path**: `docker-compose.yml`
+- **Authentication**: on. Username = GitHub 사용자명, Password = 위 PAT
+- **Environment variables**: 위 표의 필수 변수 + 원하는 선택 변수를 추가
+  (Portainer가 스택 폴더에 `.env`로 기록 → compose가 `env_file`/`${...}`로 사용)
+- **GitOps updates**: on → **Webhook** 선택 → 생성되는 webhook URL 복사
+
+**4. 첫 배포** — "Deploy the stack". NAS에서 이미지를 빌드하고 컨테이너를 띄운다.
+
+**5. GitHub webhook 등록** — repo → Settings → Webhooks → Add webhook
+- Payload URL: 3에서 복사한 Portainer webhook URL
+- Content type: `application/json`
+- Events: `Just the push event`
+
+이후 `git push` → GitHub webhook → Portainer가 자동으로 pull + 재빌드 + 재배포한다.
+
+**6. 확인**
+
+```bash
+# NAS SSH 또는 Portainer 로그
+docker logs -f hacker-news-digest      # "hacker-news-digest up on :9999, cron ..." + run 로그
+curl http://<nas-ip>:9999/health       # {"status":"ok"}
+```
+
+`RUN_ON_START=true`면 배포 직후 한 번 돌면서 Synology Chat 채널에 다이제스트가 도착한다.
+크론(`HN_CRON`)이 이후 30분마다 반복한다.
 
 ## LLM 공급자 주의
 

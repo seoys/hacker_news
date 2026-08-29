@@ -8,4 +8,5 @@ COPY server/ ./
 
 ENV PORT=9999
 EXPOSE 9999
+USER node
 CMD ["node", "src/server.js"]

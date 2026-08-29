@@ -1,7 +1,34 @@
 services:
   hacker-news-digest:
-    build: .
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: hacker-news-digest:latest
+    container_name: hacker-news-digest
     restart: unless-stopped
+    # Portainer가 스택 "Environment variables"로 만든 .env, 또는 로컬 `cp .env.example .env`
     env_file: .env
     ports:
-      - "9999:9999"
+      - "${HOST_PORT:-9999}:9999"
+    networks:
+      - default
+      - mongo_net
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - >-
+          fetch('http://127.0.0.1:9999/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+networks:
+  default:
+  # 기존 MongoDB 컨테이너가 붙어있는 Docker 네트워크에 조인한다.
+  # MONGO_NETWORK 값을 .env / Portainer 환경변수에 넣으면 여기로 치환된다.
+  mongo_net:
+    name: ${MONGO_NETWORK:?set MONGO_NETWORK to the docker network your MongoDB container is on}
+    external: true
