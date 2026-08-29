@@ -18,7 +18,7 @@ function hostOf(url) {
 }
 
 function itemBlock(item, index) {
-  const lines = [`**${index}. ${item.titleKo}**`];
+  const lines = [`*${index}. ${item.titleKo}*`];
   if (item.url) {
     lines.push(`원문: <${item.url}|${hostOf(item.url)}> · <${item.hnUrl}|💬 HN>`);
   } else {
@@ -32,13 +32,13 @@ function itemBlock(item, index) {
 export function formatDigest(items, now = new Date(), { maxChars = 3500 } = {}) {
   if (!items || items.length === 0) return [];
 
-  const header = `📰 **Hacker News 신규 ${items.length}건** · ${fmtKst(now)}`;
+  const header = `📰 *Hacker News 신규 ${items.length}건* · ${fmtKst(now)}`;
   const messages = [];
   let current = header;
 
   items.forEach((item, i) => {
     // Hard-cap each block so one oversize item can never produce a message
-    // Synology rejects (which would wedge delivery on every later run).
+    // Slack rejects (which would wedge delivery on every later run).
     const block = truncate(itemBlock(item, i + 1), maxChars - 2);
     const candidate = `${current}\n\n${block}`;
     if (candidate.length > maxChars && current !== header) {

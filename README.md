@@ -1,7 +1,7 @@
 # Hacker News 다이제스트
 
 Hacker News 신규 글을 30분마다 수집해 제목을 한국어로 번역하고 링크 본문을 LLM으로
-요약한 뒤, 실행 회차마다 다이제스트 메시지 하나를 Synology Chat 채널로 보낸다.
+요약한 뒤, 실행 회차마다 다이제스트 메시지 하나를 Slack 채널로 보낸다.
 웹 UI는 없다.
 
 ## 요구 사항
@@ -9,7 +9,7 @@ Hacker News 신규 글을 30분마다 수집해 제목을 한국어로 번역하
 - Node.js 22 LTS
 - 접근 가능한 MongoDB
 - OpenAI 호환 Chat Completions API 키/프록시
-- Synology Chat incoming webhook URL
+- Slack incoming webhook URL
 
 ## 설정
 
@@ -44,7 +44,7 @@ npm test
 2. `items` 컬렉션에 이미 있는 id를 제외한다 (단, `failed` 且 retryCount<3은 재시도).
 3. 오래된 것부터 최대 `HN_BATCH_LIMIT`(기본 30)개를 처리: 링크 본문 추출 → LLM으로
    한국어 제목 번역 + 요약 → `items`에 `summarized`로 저장.
-4. `summarized` 항목 전체를 다이제스트 메시지 하나로 묶어 Synology Chat webhook에
+4. `summarized` 항목 전체를 다이제스트 메시지 하나로 묶어 Slack incoming webhook에
    POST하고, 성공하면 `sent`로 표시한다. webhook 실패 시 다음 회차에서 재전송한다.
 
 ## 배포 (docker compose, 로컬/수동)
@@ -70,7 +70,7 @@ NAS 호스트에서 `curl http://<nas-ip>:PORT/health` 를 직접 하고 싶을 
 |---|---|---|
 | `MONGODB_URI` | ✅ | 예 `mongodb://user:pass@mongo-container:27017/?authSource=admin` (URL 인코딩된 비밀번호) |
 | `OPENAI_API_KEY` / `OPENAI_BASE_URL` / `OPENAI_MODEL` | ✅ | OpenAI 호환 Chat Completions |
-| `CHAT_WEBHOOK_HN` | ✅ | Synology Chat incoming webhook URL |
+| `CHAT_WEBHOOK_HN` | ✅ | Slack incoming webhook URL (`https://hooks.slack.com/services/...`) |
 | `MONGO_NETWORK` | ✅ | 기존 MongoDB 컨테이너가 붙어있는 docker 네트워크 이름. 확인: `docker inspect mongo-container --format '{{json .NetworkSettings.Networks}}'` |
 | `MONGODB_DB` | | 기본 `hacker_news` |
 | `HN_CRON` | | 기본 `*/30 * * * *` |
@@ -124,7 +124,7 @@ docker inspect --format '{{.State.Health.Status}}' hacker-news-digest   # health
 # (ports: 블록을 해제한 경우) curl http://<nas-ip>:<HOST_PORT>/health   → {"status":"ok"}
 ```
 
-`RUN_ON_START=true`면 배포 직후 한 번 돌면서 Synology Chat 채널에 다이제스트가 도착한다.
+`RUN_ON_START=true`면 배포 직후 한 번 돌면서 Slack 채널에 다이제스트가 도착한다.
 크론(`HN_CRON`)이 이후 30분마다 반복한다.
 
 ## LLM 공급자 주의

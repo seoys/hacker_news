@@ -22,8 +22,8 @@ test('empty items produce no messages', () => {
 test('single item: one message with KST header and link markup', () => {
   const [msg, ...rest] = formatDigest([item()], NOW);
   assert.equal(rest.length, 0);
-  assert.match(msg, /^📰 \*\*Hacker News 신규 1건\*\* · 2026-08-29 14:30/);
-  assert.match(msg, /\*\*1\. 번역 제목\*\*/);
+  assert.match(msg, /^📰 \*Hacker News 신규 1건\* · 2026-08-29 14:30/);
+  assert.match(msg, /\*1\. 번역 제목\*/);
   assert.match(msg, /원문: <https:\/\/www\.example\.com\/post\|example\.com> · <https:\/\/news\.ycombinator\.com\/item\?id=1\|💬 HN>/);
   assert.ok(msg.includes('한국어 요약.'));
 });
@@ -50,7 +50,7 @@ test('splits into multiple messages when maxChars is exceeded', () => {
 });
 
 test('a single oversize block is hard-capped and never yields a header-only message', () => {
-  const headerText = '📰 **Hacker News 신규 1건** · 2026-08-29 14:30';
+  const headerText = '📰 *Hacker News 신규 1건* · 2026-08-29 14:30';
   const msgs = formatDigest([item({ summaryKo: 'x'.repeat(5000) })], NOW, { maxChars: 400 });
   assert.ok(msgs.length >= 1);
   assert.ok(

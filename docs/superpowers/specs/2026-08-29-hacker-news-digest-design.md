@@ -7,7 +7,7 @@
 ## 1. 목적
 
 Hacker News 신규 글을 주기적으로 수집해, 제목을 한국어로 번역하고 링크 본문을
-LLM으로 한국어 요약한 뒤, 실행 회차마다 다이제스트 메시지 하나로 Synology Chat
+LLM으로 한국어 요약한 뒤, 실행 회차마다 다이제스트 메시지 하나로 Slack
 채널에 전송한다. 웹 UI는 만들지 않는다.
 
 ## 2. 범위
@@ -17,7 +17,7 @@ LLM으로 한국어 요약한 뒤, 실행 회차마다 다이제스트 메시지
 - 이미 처리한 항목 중복 제거 (MongoDB 상태 기록)
 - 외부 링크 HTML 본문 추출
 - LLM 1회 호출로 한국어 제목 번역 + 한국어 요약 동시 생성
-- 실행당 다이제스트 메시지 1건을 Synology Chat incoming webhook으로 전송
+- 실행당 다이제스트 메시지 1건을 Slack incoming webhook으로 전송
 - 서버 내부 크론 스케줄 (기본 30분)
 - `/health` 엔드포인트 (Docker 헬스체크용)
 - 단일 컨테이너 Docker 배포
@@ -86,7 +86,7 @@ hacker_news/
 | `OPENAI_API_KEY` | — | LLM 인증 (OpenAI 호환) |
 | `OPENAI_BASE_URL` | — | LLM 엔드포인트 |
 | `OPENAI_MODEL` | — | 번역+요약 공용 모델 |
-| `CHAT_WEBHOOK_HN` | — | Synology Chat incoming webhook URL (시크릿) |
+| `CHAT_WEBHOOK_HN` | — | Slack incoming webhook URL (시크릿) |
 | `HN_CRON` | `*/30 * * * *` | 크론 식 |
 | `HN_BATCH_LIMIT` | `30` | 실행당 신규 처리 상한 |
 | `FETCH_TIMEOUT_MS` | `10000` | 본문/HN fetch 타임아웃 (ms) |
@@ -219,20 +219,21 @@ HN 스토리 id를 `_id`로 사용한다 (업서트 자연키 = 중복 방지).
 
 ### chatNotifier.js
 - `createChatNotifier({ webhookUrl })` → `sendDigest(items)`.
-- Synology Chat incoming webhook: `POST`, `Content-Type:
-  application/x-www-form-urlencoded`, body `payload=<JSON>` 이고 JSON은 `{ "text": "..." }`.
-- 응답이 2xx가 아니거나 Synology 응답 body의 `success === false`면 throw (Synology는 본문 없는 200을 자주 반환하므로 의도적으로 관대하게 처리).
-- 메시지가 너무 길면 (>3500자) 항목 경계로 나눠 여러 `payload`를 순차 전송. 모든
+- Slack incoming webhook: `POST`, `Content-Type: application/json`, body는 raw
+  JSON `{ "text": "..." }`.
+- 응답이 2xx가 아니면 응답 본문(예: `invalid_payload`, `no_text`)을 포함해 throw.
+  성공 시 Slack은 200 + 본문 `ok`를 반환한다.
+- 메시지가 너무 길면 (>3500자) 항목 경계로 나눠 여러 메시지를 순차 전송. 모든
   분할 전송이 성공해야 전체 성공으로 간주.
 
 ## 9. 다이제스트 메시지 형식
 
-Synology Chat은 Slack식 링크 마크업 `<url|label>`, `**bold**`, `\n`을 지원한다.
+Slack 마크업: 링크 `<url|label>`, 볼드 `*bold*`, 줄바꿈 `\n`.
 
 ```
-📰 **Hacker News 신규 5건** · 2026-08-29 14:30
+📰 *Hacker News 신규 5건* · 2026-08-29 14:30
 
-**1. 한국어로 번역된 제목**
+*1. 한국어로 번역된 제목*
 원문: <https://example.com/article|example.com> · <https://news.ycombinator.com/item?id=44631024|💬 HN>
 한국어 요약 3~5문장…
 
