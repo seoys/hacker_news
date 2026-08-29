@@ -3,7 +3,6 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: hacker-news-digest:latest
     container_name: hacker-news-digest
     restart: unless-stopped
     # 값은 Portainer 스택 "Environment variables" 또는 로컬 ./.env(자동 로드)에서
