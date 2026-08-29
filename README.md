@@ -103,7 +103,7 @@ Portainer가 clone할 때 쓴다.
 - **Compose path**: `docker-compose.yml`
 - **Authentication**: on. Username = GitHub 사용자명, Password = 위 PAT
 - **Environment variables**: 위 표의 필수 변수 + 원하는 선택 변수를 추가
-  (Portainer가 스택 폴더에 `.env`로 기록 → compose가 `env_file`/`${...}`로 사용)
+  (Portainer가 이 값들을 compose의 `${...}` 치환으로 주입한다. 별도 `.env` 파일 불필요)
 - **GitOps updates**: on → **Webhook** 선택 → 생성되는 webhook URL 복사
 
 **4. 첫 배포** — "Deploy the stack". NAS에서 이미지를 빌드하고 컨테이너를 띄운다.

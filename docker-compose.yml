@@ -6,8 +6,23 @@ services:
     image: hacker-news-digest:latest
     container_name: hacker-news-digest
     restart: unless-stopped
-    # Portainer가 스택 "Environment variables"로 만든 .env, 또는 로컬 `cp .env.example .env`
-    env_file: .env
+    # 값은 Portainer 스택 "Environment variables" 또는 로컬 ./.env(자동 로드)에서
+    # ${...} 치환으로 주입된다. Portainer git 스택은 env_file 용 .env 파일을 만들지
+    # 않으므로 env_file 대신 이 블록을 쓴다.
+    environment:
+      MONGODB_URI: ${MONGODB_URI:?set MONGODB_URI in the stack env}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:?set OPENAI_API_KEY in the stack env}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:?set OPENAI_BASE_URL in the stack env}
+      OPENAI_MODEL: ${OPENAI_MODEL:?set OPENAI_MODEL in the stack env}
+      CHAT_WEBHOOK_HN: ${CHAT_WEBHOOK_HN:?set CHAT_WEBHOOK_HN in the stack env}
+      MONGODB_DB: ${MONGODB_DB:-hacker_news}
+      RUN_ON_START: ${RUN_ON_START:-true}
+      # 선택 튜닝값 (미설정 시 앱 기본값: HN_CRON=*/30 * * * *, 30 / 10000 / 6000 / 3)
+      HN_CRON: ${HN_CRON:-}
+      HN_BATCH_LIMIT: ${HN_BATCH_LIMIT:-}
+      FETCH_TIMEOUT_MS: ${FETCH_TIMEOUT_MS:-}
+      MAX_CONTENT_CHARS: ${MAX_CONTENT_CHARS:-}
+      FETCH_CONCURRENCY: ${FETCH_CONCURRENCY:-}
     # 이 서비스는 크론 워커라 인바운드 포트가 필요 없다. healthcheck는 컨테이너
     # 내부에서 127.0.0.1:9999를 폴링하므로 포트 공개 없이도 동작한다.
     # NAS 호스트에서 /health 를 직접 curl 하고 싶을 때만 아래 주석을 해제한다.
