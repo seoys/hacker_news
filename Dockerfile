@@ -1,10 +1,10 @@
 FROM node:22-slim
 
 WORKDIR /app
-COPY server/package.json server/package-lock.json ./
+COPY --chown=node:node server/package.json server/package-lock.json ./
 RUN npm ci --omit=dev
 
-COPY server/ ./
+COPY --chown=node:node server/ ./
 
 ENV PORT=9999
 EXPOSE 9999
