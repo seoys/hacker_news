@@ -216,12 +216,16 @@ HN 스토리 id를 `_id`로 사용한다 (업서트 자연키 = 중복 방지).
 
 - **OpenAI 호환** — `llmClient.js`(`OPENAI_API_KEY`/`OPENAI_BASE_URL`로 OpenAI SDK 생성)
   + `summarizer.js`(`createSummarizer({client, model})`, `client.chat.completions.create`에
-  `summarize_article` 강제 `tool_choice`).
+  `summarize_article` 도구 제공 + `tool_choice: 'auto'`).
 - **Anthropic** — `anthropicClient.js`(`@anthropic-ai/sdk`, `ANTHROPIC_AUTH_TOKEN`/
   `ANTHROPIC_BASE_URL`을 env에서 자동 인식, Bearer 인증) + `anthropicSummarizer.js`
   (`createAnthropicSummarizer({client, model})`, `client.messages.create`에
-  `summarize_article` 강제 `tool_choice: {type:'tool'}`, `content[].type === 'tool_use'`
+  `summarize_article` 도구 + `tool_choice: {type:'auto'}`, `content[].type === 'tool_use'`
   블록에서 `input` 파싱).
+- **강제 tool_choice 안 씀** — 일부 게이트웨이가 "thinking mode"에서 object/required
+  `tool_choice`를 400으로 거부. 대신 시스템 프롬프트로 도구 사용을 지시하고,
+  응답에 도구 호출이 없으면 `util/extractJson.js`로 텍스트에서
+  `{titleKo, summaryKo}` JSON을 추출한다. 그래도 실패하면 재시도 → 라우터 폴백.
 
 프롬프트 요지(양쪽 동일): "제목을 자연스러운 한국어로 번역하라. 본문을 한국어
 3~5문장으로 요약하라. 본문이 없으면 제목만으로 추정 요약하되 추정임을 명시하라."

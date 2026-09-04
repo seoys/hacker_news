@@ -32,14 +32,21 @@ test('returns trimmed titleKo and summaryKo from the tool_use block', async () =
   });
 });
 
-test('forces the summarize_article tool via Messages API', async () => {
+test('offers the summarize_article tool with tool_choice auto', async () => {
   const client = fakeClient([toolResponse({ titleKo: 'a', summaryKo: 'b' })]);
   await createAnthropicSummarizer({ client, model: 'm' })({ title: 'T', text: '', url: null });
   const p = client.calls[0];
   assert.equal(p.model, 'm');
-  assert.deepEqual(p.tool_choice, { type: 'tool', name: 'summarize_article' });
+  assert.deepEqual(p.tool_choice, { type: 'auto' });
+  assert.equal(p.tools[0].name, 'summarize_article');
   assert.equal(p.messages[0].role, 'user');
   assert.ok(typeof p.max_tokens === 'number' && p.max_tokens > 0);
+});
+
+test('falls back to JSON in a text block when there is no tool_use block', async () => {
+  const client = fakeClient([{ content: [{ type: 'text', text: '{"titleKo": "제목", "summaryKo": "요약"}' }] }]);
+  const out = await createAnthropicSummarizer({ client, model: 'm' })({ title: 'T', text: 'b', url: null });
+  assert.deepEqual(out, { titleKo: '제목', summaryKo: '요약' });
 });
 
 test('caps an overlong summaryKo', async () => {

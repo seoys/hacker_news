@@ -2,6 +2,8 @@
 // OpenAI-compatible summarizer (services/summarizer.js): a bare async function
 // (input) => { titleKo, summaryKo }, retried once, throwing on the 2nd failure.
 
+import { extractJsonObject } from '../util/extractJson.js';
+
 const SUMMARIZE_TOOL = {
   name: 'summarize_article',
   description: 'Translate the title to Korean and summarize the article in Korean.',
@@ -19,18 +21,25 @@ const SYSTEM_PROMPT =
   '너는 Hacker News 글을 한국어로 옮기는 어시스턴트다. ' +
   '제목은 자연스러운 한국어로 번역하고, 본문은 한국어 3~5문장으로 요약한다. ' +
   '본문이 주어지지 않으면 제목만으로 추정 요약하되 요약에 "추정"임을 밝힌다. ' +
-  '반드시 summarize_article 함수를 호출해서 답한다.';
+  '가능하면 summarize_article 도구를 사용하고, 불가능하면 다른 말 없이 ' +
+  '{"titleKo": "...", "summaryKo": "..."} 형태의 JSON만 출력한다.';
 
 const MAX_SUMMARY_CHARS = 2000;
 
 function parseToolResponse(response) {
-  const block = (response.content || []).find(
-    (b) => b.type === 'tool_use' && b.name === 'summarize_article',
-  );
-  if (!block) {
-    throw new Error('No valid summarize_article tool_use block in response');
+  const blocks = response.content || [];
+  const block = blocks.find((b) => b.type === 'tool_use' && b.name === 'summarize_article');
+  let args;
+  if (block) {
+    args = block.input || {};
+  } else {
+    // Fallback: model returned text instead of a tool_use block.
+    const textBlock = blocks.find((b) => b.type === 'text');
+    args = extractJsonObject(textBlock?.text);
+    if (!args) {
+      throw new Error('No summarize_article tool_use block and no parseable JSON in text');
+    }
   }
-  const args = block.input || {};
   const titleKo = typeof args.titleKo === 'string' ? args.titleKo.trim() : '';
   let summaryKo = typeof args.summaryKo === 'string' ? args.summaryKo.trim() : '';
   if (!titleKo || !summaryKo) {
@@ -57,7 +66,9 @@ export function createAnthropicSummarizer({ client, model }) {
       max_tokens: 2048,
       system: SYSTEM_PROMPT,
       tools: [SUMMARIZE_TOOL],
-      tool_choice: { type: 'tool', name: 'summarize_article' },
+      // Not forced: a forced tool_choice is rejected on some gateways in
+      // "thinking mode". `auto` (the default) + instruction + text-JSON fallback.
+      tool_choice: { type: 'auto' },
       messages: [{ role: 'user', content: userText }],
     });
     return parseToolResponse(response);

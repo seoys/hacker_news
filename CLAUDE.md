@@ -49,8 +49,9 @@ lint 스크립트는 없다.
 - `src/services/hnClient.js` — HN Firebase API. `fetchStoryIds()`(`source`: top/new/best) + `fetchItem(id)`. 요청당 1회 재시도.
 - `src/services/articleExtractor.js` — `@extractus/article-extractor`. 실패/빈 본문 시 `null` (throw 안 함).
 - `src/services/llmClient.js` — OpenAI SDK 클라이언트 (OpenAI 호환 Chat Completions).
-- `src/services/summarizer.js` — OpenAI 백엔드. 강제 function-call `summarize_article` → `{ titleKo, summaryKo }`. 1회 재시도.
-- `src/services/anthropicClient.js` / `anthropicSummarizer.js` — Anthropic 백엔드. `@anthropic-ai/sdk` Messages API, 강제 tool use. env(`ANTHROPIC_AUTH_TOKEN`/`ANTHROPIC_BASE_URL`)로 게이트웨이 인증.
+- `src/services/summarizer.js` — OpenAI 백엔드. `summarize_article` 도구 제공 + `tool_choice:'auto'` (일부 게이트웨이가 thinking mode에서 강제 tool_choice 거부) + `util/extractJson.js` 텍스트 폴백. → `{ titleKo, summaryKo }`, 1회 재시도, summaryKo 2000자 캡.
+- `src/services/anthropicClient.js` / `anthropicSummarizer.js` — Anthropic 백엔드. `@anthropic-ai/sdk` Messages API, `tool_choice:{type:'auto'}` + 텍스트 폴백. env(`ANTHROPIC_AUTH_TOKEN`/`ANTHROPIC_BASE_URL`)로 게이트웨이 Bearer 인증.
+- `src/util/extractJson.js` — 문자열에서 첫 JSON 객체 추출 (```json 펜스/산문 허용). LLM이 도구 대신 텍스트로 답할 때 폴백.
 - `src/services/summarizerRouter.js` — 여러 백엔드를 round-robin + 실패 시 폴백으로 묶음. `wire.js`가 설정된 provider로 구성.
 - `src/services/digestFormat.js` — `formatDigest(items, now)` → 메시지 문자열 배열 (순수). Slack 마크업: 링크 `<url|label>`, 볼드 `*text*`.
 - `src/services/chatNotifier.js` — 다이제스트를 Slack incoming webhook에 JSON body(`{"text":...}`, `application/json`) POST. 200이면 성공, 4xx면 에러 본문 포함해 throw.

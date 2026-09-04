@@ -36,12 +36,22 @@ test('returns trimmed titleKo and summaryKo from the tool call', async () => {
   assert.deepEqual(out, { titleKo: '제목', summaryKo: '요약' });
 });
 
-test('forces the summarize_article tool', async () => {
+test('offers the summarize_article tool with tool_choice auto', async () => {
   const client = fakeClient([toolResponse(JSON.stringify({ titleKo: 'a', summaryKo: 'b' }))]);
   await createSummarizer({ client, model: 'm' })({ title: 'T', text: '', url: null });
   const params = client.calls[0];
-  assert.equal(params.tool_choice.function.name, 'summarize_article');
   assert.equal(params.model, 'm');
+  assert.equal(params.tool_choice, 'auto');
+  assert.equal(params.tools[0].function.name, 'summarize_article');
+});
+
+test('falls back to JSON in message content when there is no tool call', async () => {
+  const textResponse = {
+    choices: [{ message: { content: '여기 결과입니다:\n```json\n{"titleKo":"제목","summaryKo":"요약"}\n```' } }],
+  };
+  const client = fakeClient([textResponse]);
+  const out = await createSummarizer({ client, model: 'm' })({ title: 'T', text: 'b', url: null });
+  assert.deepEqual(out, { titleKo: '제목', summaryKo: '요약' });
 });
 
 test('retries once on invalid JSON then throws', async () => {
