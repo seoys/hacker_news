@@ -94,6 +94,7 @@ hacker_news/
 | `HN_CRON` | `*/30 * * * *` | 크론 식 |
 | `HN_BATCH_LIMIT` | `30` | 회차당 LLM 요약 상한 |
 | `FETCH_TIMEOUT_MS` | `10000` | 본문/HN fetch 타임아웃 (ms) |
+| `LLM_TIMEOUT_MS` | `45000` | LLM 호출 타임아웃 (ms). 초과 시 라우터가 다른 백엔드로 폴백 |
 | `MAX_CONTENT_CHARS` | `6000` | LLM에 넘길 본문 최대 길이 |
 | `FETCH_CONCURRENCY` | `3` | 본문 fetch 동시성 |
 | `PORT` | `9999` | `/health` 서버 포트 |

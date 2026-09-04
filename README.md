@@ -80,7 +80,8 @@ NAS 호스트에서 `curl http://<nas-ip>:PORT/health` 를 직접 하고 싶을 
 | `HN_MIN_SCORE` | | 이 점수 미만 항목은 LLM 요약 없이 스킵. 기본 `0`(끄기). 예 `30`, `50` |
 | `HN_CRON` | | 기본 `*/30 * * * *` |
 | `HN_BATCH_LIMIT` | | 회차당 LLM 요약 상한. 기본 `30` |
-| `FETCH_TIMEOUT_MS` | | 기본 `10000` |
+| `FETCH_TIMEOUT_MS` | | HN·본문 fetch 타임아웃, 기본 `10000` |
+| `LLM_TIMEOUT_MS` | | LLM 호출 타임아웃(ms), 기본 `45000`. 초과 시 다른 백엔드로 폴백 |
 | `MAX_CONTENT_CHARS` | | 기본 `6000` |
 | `FETCH_CONCURRENCY` | | 기본 `3` |
 | `HOST_PORT` | | `ports:` 블록을 해제했을 때만 사용. 호스트 노출 포트, 기본 `9999` (컨테이너 내부는 항상 9999) |
@@ -137,9 +138,13 @@ docker inspect --format '{{.State.Health.Status}}' hacker-news-digest   # health
 두 백엔드를 지원하고, 설정된 것만 자동으로 활성화된다.
 
 - **OpenAI 호환 Chat Completions** — `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `OPENAI_MODEL`.
-  강제 function-call 로 `{ titleKo, summaryKo }` 를 받는다.
 - **Anthropic Messages API** — `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_BASE_URL`, `ANTHROPIC_MODEL`.
-  `@anthropic-ai/sdk` + 강제 tool use. 토큰은 `Authorization: Bearer` 로 전송된다.
+  `@anthropic-ai/sdk`, 토큰은 `Authorization: Bearer` 로 전송.
+
+양쪽 모두 `summarize_article` 도구를 제공하되 `tool_choice: 'auto'` 로 호출하고
+(일부 게이트웨이가 thinking mode에서 강제 tool_choice를 거부), 응답에 도구 호출이
+없으면 텍스트에서 `{ titleKo, summaryKo }` JSON을 추출한다. `LLM_TIMEOUT_MS`(기본 45초)
+초과 시 그 호출은 실패로 처리된다.
 
 둘 다 설정하면 `summarizerRouter` 가 **항목마다 번갈아**(round-robin) 쓰고,
 호출이 실패하면 **다른 백엔드로 폴백**한다. 한쪽만 설정하면 폴백 없이 그 백엔드만 쓴다.
