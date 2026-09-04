@@ -75,6 +75,7 @@ NAS 호스트에서 `curl http://<nas-ip>:PORT/health` 를 직접 하고 싶을 
 | LLM (아래 중 **최소 1개** 세트) | ✅ | OpenAI·Anthropic 둘 다 설정하면 항목마다 번갈아 쓰고, 한쪽 실패 시 다른 쪽으로 폴백 |
 | `OPENAI_API_KEY` / `OPENAI_BASE_URL` / `OPENAI_MODEL` | | OpenAI 호환 Chat Completions 백엔드 |
 | `ANTHROPIC_AUTH_TOKEN` / `ANTHROPIC_BASE_URL` / `ANTHROPIC_MODEL` | | Anthropic Messages API 백엔드 (게이트웨이는 `Authorization: Bearer` 방식) |
+| `LLM_ONLY` | | `openai` 또는 `anthropic` — 그 백엔드 하나만 사용(폴백 없음). 디버깅용 |
 | `MONGODB_DB` | | 기본 `hacker_news` |
 | `HN_SOURCE` | | `top`(기본) / `new` / `best` — HN 스토리 목록 소스 |
 | `HN_MIN_SCORE` | | 이 점수 미만 항목은 LLM 요약 없이 스킵. 기본 `0`(끄기). 예 `30`, `50` |

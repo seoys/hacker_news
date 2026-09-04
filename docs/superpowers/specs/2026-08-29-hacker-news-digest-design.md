@@ -88,6 +88,7 @@ hacker_news/
 | `MONGODB_DB` | `hacker_news` | DB 이름 |
 | `OPENAI_API_KEY` / `OPENAI_BASE_URL` / `OPENAI_MODEL` | — | OpenAI 호환 백엔드 (선택) |
 | `ANTHROPIC_AUTH_TOKEN` / `ANTHROPIC_BASE_URL` / `ANTHROPIC_MODEL` | — | Anthropic 백엔드 (선택). 둘 다 설정 시 round-robin + 폴백. **최소 1개 세트 필수** |
+| `LLM_ONLY` | — | `openai`|`anthropic` — 단일 백엔드만 사용(폴백 없음), 디버깅용 |
 | `CHAT_WEBHOOK_HN` | — | Slack incoming webhook URL (시크릿) |
 | `HN_SOURCE` | `top` | HN 스토리 목록 소스: `top` / `new` / `best` |
 | `HN_MIN_SCORE` | `0` | 이 점수 미만 항목은 요약 없이 스킵 (`0`=끄기) |

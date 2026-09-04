@@ -21,12 +21,15 @@ export function assertEnv() {
 }
 
 // Build the LLM summarizer backends from whichever providers are configured.
-// Both may be present → the router round-robins between them and falls back on
-// failure. At least one must be configured.
+// Both present → the router round-robins between them and falls back on failure.
+// `LLM_ONLY=openai|anthropic` restricts to a single backend (no fallback) — use
+// it to isolate one provider for debugging. At least one must be configured.
 function buildSummarizer() {
+  const only = (process.env.LLM_ONLY || '').trim().toLowerCase();
+  const want = (name) => !only || only === name;
   const backends = [];
 
-  if (process.env.OPENAI_API_KEY && process.env.OPENAI_BASE_URL && process.env.OPENAI_MODEL) {
+  if (want('openai') && process.env.OPENAI_API_KEY && process.env.OPENAI_BASE_URL && process.env.OPENAI_MODEL) {
     backends.push({
       name: 'openai',
       summarize: createSummarizer({
@@ -36,7 +39,7 @@ function buildSummarizer() {
     });
   }
 
-  if (process.env.ANTHROPIC_AUTH_TOKEN && process.env.ANTHROPIC_BASE_URL && process.env.ANTHROPIC_MODEL) {
+  if (want('anthropic') && process.env.ANTHROPIC_AUTH_TOKEN && process.env.ANTHROPIC_BASE_URL && process.env.ANTHROPIC_MODEL) {
     backends.push({
       name: 'anthropic',
       summarize: createAnthropicSummarizer({
@@ -48,12 +51,16 @@ function buildSummarizer() {
 
   if (backends.length === 0) {
     throw new Error(
-      'No LLM backend configured: set OPENAI_API_KEY/OPENAI_BASE_URL/OPENAI_MODEL ' +
-        'and/or ANTHROPIC_AUTH_TOKEN/ANTHROPIC_BASE_URL/ANTHROPIC_MODEL',
+      `No LLM backend configured${only ? ` for LLM_ONLY="${only}"` : ''}: set ` +
+        'OPENAI_API_KEY/OPENAI_BASE_URL/OPENAI_MODEL and/or ' +
+        'ANTHROPIC_AUTH_TOKEN/ANTHROPIC_BASE_URL/ANTHROPIC_MODEL',
     );
   }
 
-  logger.info(`summarizer backends: ${backends.map((b) => b.name).join(' + ')}`);
+  logger.info(
+    `summarizer backends: ${backends.map((b) => b.name).join(' + ')}` +
+      (only ? ` (LLM_ONLY=${only})` : ''),
+  );
   return createSummarizerRouter({ backends, logger });
 }
 
