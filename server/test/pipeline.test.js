@@ -98,6 +98,39 @@ test('deleted/dead items are skipped', async () => {
   assert.equal(res.processed, 1);
 });
 
+test('items below minScore are skipped without summarizing', async () => {
+  const seen = [];
+  const deps = baseDeps({
+    minScore: 30,
+    hnClient: {
+      fetchStoryIds: async () => [1, 2],
+      fetchItem: async (id) => ({
+        id, type: 'story', title: `T${id}`, url: `https://x/${id}`,
+        score: id === 1 ? 5 : 120,
+      }),
+    },
+    summarizer: async (input) => { seen.push(input); return { titleKo: 'k', summaryKo: 's' }; },
+  });
+  const res = await createPipeline(deps).runOnce();
+  assert.equal(res.processed, 1);            // only id 2 (score 120)
+  assert.equal(res.failed, 0);
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0].title, 'T2');
+  assert.equal(deps.models.store.has(1), false); // low-score item left unrecorded
+  assert.equal(deps.chatNotifier.calls[0].length, 1);
+});
+
+test('minScore=0 (default) processes regardless of score', async () => {
+  const deps = baseDeps({
+    hnClient: {
+      fetchStoryIds: async () => [1],
+      fetchItem: async (id) => ({ id, type: 'story', title: `T${id}`, url: `https://x/${id}`, score: 1 }),
+    },
+  });
+  const res = await createPipeline(deps).runOnce();
+  assert.equal(res.processed, 1);
+});
+
 test('a summarizer failure marks that item failed but the run continues', async () => {
   const deps = baseDeps({
     summarizer: async ({ title }) => {

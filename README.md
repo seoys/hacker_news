@@ -42,8 +42,9 @@ npm test
 
 1. `topstories.json`(기본, `HN_SOURCE`로 `new`/`best` 선택 가능)에서 스토리 id 목록(최대 500)을 받는다.
 2. `items` 컬렉션에 이미 있는 id를 제외한다 (단, `failed` 且 retryCount<3은 재시도).
-3. 오래된 것부터 최대 `HN_BATCH_LIMIT`(기본 30)개를 처리: 링크 본문 추출 → LLM으로
-   한국어 제목 번역 + 요약 → `items`에 `summarized`로 저장.
+3. 오래된 것부터 최대 `HN_BATCH_LIMIT`(기본 30)개를 처리: `HN_MIN_SCORE` 미만이면
+   스킵, 아니면 링크 본문 추출 → LLM으로 한국어 제목 번역 + 요약 → `items`에
+   `summarized`로 저장.
 4. `summarized` 항목 전체를 다이제스트 메시지 하나로 묶어 Slack incoming webhook에
    POST하고, 성공하면 `sent`로 표시한다. webhook 실패 시 다음 회차에서 재전송한다.
 
@@ -74,8 +75,9 @@ NAS 호스트에서 `curl http://<nas-ip>:PORT/health` 를 직접 하고 싶을 
 | `MONGO_NETWORK` | ✅ | 기존 MongoDB 컨테이너가 붙어있는 docker 네트워크 이름. 확인: `docker inspect mongo-container --format '{{json .NetworkSettings.Networks}}'` |
 | `MONGODB_DB` | | 기본 `hacker_news` |
 | `HN_SOURCE` | | `top`(기본) / `new` / `best` — HN 스토리 목록 소스 |
+| `HN_MIN_SCORE` | | 이 점수 미만 항목은 LLM 요약 없이 스킵. 기본 `0`(끄기). 예 `30`, `50` |
 | `HN_CRON` | | 기본 `*/30 * * * *` |
-| `HN_BATCH_LIMIT` | | 기본 `30` |
+| `HN_BATCH_LIMIT` | | 회차당 LLM 요약 상한. 기본 `30` |
 | `FETCH_TIMEOUT_MS` | | 기본 `10000` |
 | `MAX_CONTENT_CHARS` | | 기본 `6000` |
 | `FETCH_CONCURRENCY` | | 기본 `3` |

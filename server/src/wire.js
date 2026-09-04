@@ -42,5 +42,6 @@ export async function buildPipeline() {
     batchLimit: Number(process.env.HN_BATCH_LIMIT) || 30,
     maxContentChars,
     concurrency: Number(process.env.FETCH_CONCURRENCY) || 3,
+    minScore: Number(process.env.HN_MIN_SCORE) || 0,
   });
 }

@@ -11,11 +11,16 @@ export function createPipeline({
   batchLimit = 30,
   maxContentChars = 6000,
   concurrency = 3,
+  minScore = 0,
 }) {
   async function processOne(id) {
     const item = await hnClient.fetchItem(id);
     if (!item || item.deleted || item.dead || item.type !== 'story') {
       logger.info(`skip ${id} (non-story/deleted/dead)`);
+      return 'skipped';
+    }
+    if (minScore > 0 && (item.score ?? 0) < minScore) {
+      logger.info(`skip ${id} (score ${item.score ?? 0} < ${minScore})`);
       return 'skipped';
     }
 

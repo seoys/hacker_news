@@ -88,8 +88,9 @@ hacker_news/
 | `OPENAI_MODEL` | — | 번역+요약 공용 모델 |
 | `CHAT_WEBHOOK_HN` | — | Slack incoming webhook URL (시크릿) |
 | `HN_SOURCE` | `top` | HN 스토리 목록 소스: `top` / `new` / `best` |
+| `HN_MIN_SCORE` | `0` | 이 점수 미만 항목은 요약 없이 스킵 (`0`=끄기) |
 | `HN_CRON` | `*/30 * * * *` | 크론 식 |
-| `HN_BATCH_LIMIT` | `30` | 실행당 신규 처리 상한 |
+| `HN_BATCH_LIMIT` | `30` | 회차당 LLM 요약 상한 |
 | `FETCH_TIMEOUT_MS` | `10000` | 본문/HN fetch 타임아웃 (ms) |
 | `MAX_CONTENT_CHARS` | `6000` | LLM에 넘길 본문 최대 길이 |
 | `FETCH_CONCURRENCY` | `3` | 본문 fetch 동시성 |
@@ -164,8 +165,9 @@ HN 스토리 id를 `_id`로 사용한다 (업서트 자연키 = 중복 방지).
    - 남은 것 중 **오래된 것부터 최대 `HN_BATCH_LIMIT`(기본 30)개**.
    - `HN_BATCH_LIMIT`은 "한 회차에 LLM 돌릴 양"의 상한이지 수집 개수가 아니다.
 3. **항목별 처리** (동시성 `FETCH_CONCURRENCY`, `pLimit`):
-   1. `hnClient.fetchItem(id)` → `{ type, title, url, by, time, text, deleted, dead }`.
-      `deleted` / `dead` / 비-story → `skipNonStory`, 기록 없이 스킵.
+   1. `hnClient.fetchItem(id)` → `{ type, title, url, by, time, text, score, deleted, dead }`.
+      `deleted` / `dead` / 비-story → 기록 없이 스킵.
+   1a. `HN_MIN_SCORE > 0` 이고 `score < HN_MIN_SCORE` → 기록 없이 스킵 (LLM 호출 안 함).
    2. 본문 확보:
       - `url` 있음 → `articleExtractor.extract(url)`. 성공 시 `text`를
         `MAX_CONTENT_CHARS`로 컷. 실패(null) 시 `extractOk:false` + 제목만 사용.
