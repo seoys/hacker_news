@@ -7,16 +7,26 @@ services:
     restart: unless-stopped
     # 값은 Portainer 스택 "Environment variables" 또는 로컬 ./.env(자동 로드)에서
     # ${...} 치환으로 주입된다. Portainer git 스택은 env_file 용 .env 파일을 만들지
-    # 않으므로 env_file 대신 이 블록을 쓴다.
+    # 않으므로 env_file 대신 이 블록을 쓴다. 앱이 읽는 변수는 모두 여기 나열해야
+    # 컨테이너로 전달된다 (미설정 시 빈 값 → 앱 기본값 사용).
     environment:
+      # 인프라 (필수)
       MONGODB_URI: ${MONGODB_URI:?set MONGODB_URI in the stack env}
-      OPENAI_API_KEY: ${OPENAI_API_KEY:?set OPENAI_API_KEY in the stack env}
-      OPENAI_BASE_URL: ${OPENAI_BASE_URL:?set OPENAI_BASE_URL in the stack env}
-      OPENAI_MODEL: ${OPENAI_MODEL:?set OPENAI_MODEL in the stack env}
       CHAT_WEBHOOK_HN: ${CHAT_WEBHOOK_HN:?set CHAT_WEBHOOK_HN in the stack env}
       MONGODB_DB: ${MONGODB_DB:-hacker_news}
+      # LLM 백엔드 (OpenAI / Anthropic — 최소 1개 세트, 둘 다도 가능)
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-}
+      ANTHROPIC_AUTH_TOKEN: ${ANTHROPIC_AUTH_TOKEN:-}
+      ANTHROPIC_BASE_URL: ${ANTHROPIC_BASE_URL:-}
+      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-}
+      LLM_ONLY: ${LLM_ONLY:-}
+      LLM_TIMEOUT_MS: ${LLM_TIMEOUT_MS:-}
+      # 파이프라인 튜닝 (미설정 시 앱 기본값)
       RUN_ON_START: ${RUN_ON_START:-true}
-      # 선택 튜닝값 (미설정 시 앱 기본값: HN_CRON=*/30 * * * *, 30 / 10000 / 6000 / 3)
+      HN_SOURCE: ${HN_SOURCE:-}
+      HN_MIN_SCORE: ${HN_MIN_SCORE:-}
       HN_CRON: ${HN_CRON:-}
       HN_BATCH_LIMIT: ${HN_BATCH_LIMIT:-}
       FETCH_TIMEOUT_MS: ${FETCH_TIMEOUT_MS:-}
