@@ -67,7 +67,10 @@ hacker_news/
         │   ├── hnClient.js         # fetchNewestIds(), fetchItem(id) — HN Firebase API
         │   ├── articleExtractor.js # extract(url) → { text, siteName } | null
         │   ├── llmClient.js        # OpenAI 호환 클라이언트 (env)
-        │   ├── summarizer.js       # createSummarizer({ client, model }) → summarize({title,text,url})
+        │   ├── summarizer.js       # OpenAI 백엔드: createSummarizer({client,model}) → summarize()
+        │   ├── anthropicClient.js  # @anthropic-ai/sdk 클라이언트 (env)
+        │   ├── anthropicSummarizer.js  # Anthropic 백엔드: createAnthropicSummarizer(...)
+        │   ├── summarizerRouter.js # 여러 백엔드 round-robin + 폴백
         │   └── chatNotifier.js     # createChatNotifier({ webhookUrl }) → sendDigest(items)
         └── util/
             ├── pLimit.js           # 동시성 제한
@@ -83,9 +86,8 @@ hacker_news/
 |---|---|---|
 | `MONGODB_URI` | — | Mongo 연결 문자열 |
 | `MONGODB_DB` | `hacker_news` | DB 이름 |
-| `OPENAI_API_KEY` | — | LLM 인증 (OpenAI 호환) |
-| `OPENAI_BASE_URL` | — | LLM 엔드포인트 |
-| `OPENAI_MODEL` | — | 번역+요약 공용 모델 |
+| `OPENAI_API_KEY` / `OPENAI_BASE_URL` / `OPENAI_MODEL` | — | OpenAI 호환 백엔드 (선택) |
+| `ANTHROPIC_AUTH_TOKEN` / `ANTHROPIC_BASE_URL` / `ANTHROPIC_MODEL` | — | Anthropic 백엔드 (선택). 둘 다 설정 시 round-robin + 폴백. **최소 1개 세트 필수** |
 | `CHAT_WEBHOOK_HN` | — | Slack incoming webhook URL (시크릿) |
 | `HN_SOURCE` | `top` | HN 스토리 목록 소스: `top` / `new` / `best` |
 | `HN_MIN_SCORE` | `0` | 이 점수 미만 항목은 요약 없이 스킵 (`0`=끄기) |
@@ -208,17 +210,29 @@ HN 스토리 id를 `_id`로 사용한다 (업서트 자연키 = 중복 방지).
 - User-Agent 헤더 지정, `FETCH_TIMEOUT_MS` 적용.
 - PDF / 비HTML / 파싱 실패 / 빈 본문 → `null` 반환 (throw 아님).
 
-### llmClient.js
-- `eng/server/src/services/llmClient.js`와 동일. `OPENAI_API_KEY` / `OPENAI_BASE_URL`
-  로 OpenAI SDK 클라이언트 생성. **OpenAI 호환 Chat Completions**이지 Anthropic 아님.
+### LLM 백엔드 (2종, 설정된 것만 활성)
+공통 계약: `summarize({ title, text, url }) → { titleKo, summaryKo }` 형태의 bare async
+함수. 파싱 실패 시 1회 재시도 후 throw. `summaryKo`는 2000자로 캡.
 
-### summarizer.js
-- `createSummarizer({ client, model })` → `summarize({ title, text, url })`.
-- `client.chat.completions.create`에 `summarize_article` tool을 강제 호출
-  (`tool_choice`), args 스키마 `{ titleKo: string, summaryKo: string }`.
-- 프롬프트 요지: "제목을 자연스러운 한국어로 번역하라. 본문을 한국어 3~5문장으로
-  요약하라. 본문이 없으면 제목만으로 추정 요약하되 추정임을 명시하라."
-- tool-call 응답 파싱 실패 → 1회 재시도 후 throw.
+- **OpenAI 호환** — `llmClient.js`(`OPENAI_API_KEY`/`OPENAI_BASE_URL`로 OpenAI SDK 생성)
+  + `summarizer.js`(`createSummarizer({client, model})`, `client.chat.completions.create`에
+  `summarize_article` 강제 `tool_choice`).
+- **Anthropic** — `anthropicClient.js`(`@anthropic-ai/sdk`, `ANTHROPIC_AUTH_TOKEN`/
+  `ANTHROPIC_BASE_URL`을 env에서 자동 인식, Bearer 인증) + `anthropicSummarizer.js`
+  (`createAnthropicSummarizer({client, model})`, `client.messages.create`에
+  `summarize_article` 강제 `tool_choice: {type:'tool'}`, `content[].type === 'tool_use'`
+  블록에서 `input` 파싱).
+
+프롬프트 요지(양쪽 동일): "제목을 자연스러운 한국어로 번역하라. 본문을 한국어
+3~5문장으로 요약하라. 본문이 없으면 제목만으로 추정 요약하되 추정임을 명시하라."
+
+### summarizerRouter.js
+- `createSummarizerRouter({ backends, logger })` → bare async `summarize(input)`.
+- `backends`: `[{ name, summarize }]`. 호출마다 primary 백엔드를 rotate(round-robin),
+  primary가 throw하면 회전 순서상 다음 백엔드로 폴백. 전부 실패하면 throw.
+- 백엔드 1개면 폴백 없이 그 백엔드만. 동시 호출은 각기 다른 primary를 받음.
+- `wire.js`가 `OPENAI_*` / `ANTHROPIC_*` 존재 여부로 backends를 구성. 둘 다 없으면
+  `No LLM backend configured` throw.
 
 ### chatNotifier.js
 - `createChatNotifier({ webhookUrl })` → `sendDigest(items)`.

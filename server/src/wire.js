@@ -4,17 +4,14 @@ import { createHnClient } from './services/hnClient.js';
 import { createArticleExtractor } from './services/articleExtractor.js';
 import { createLLMClient } from './services/llmClient.js';
 import { createSummarizer } from './services/summarizer.js';
+import { createAnthropicClient } from './services/anthropicClient.js';
+import { createAnthropicSummarizer } from './services/anthropicSummarizer.js';
+import { createSummarizerRouter } from './services/summarizerRouter.js';
 import { createChatNotifier } from './services/chatNotifier.js';
 import { createPipeline } from './pipeline.js';
 import { logger } from './util/logger.js';
 
-export const REQUIRED_ENV = [
-  'MONGODB_URI',
-  'OPENAI_API_KEY',
-  'OPENAI_BASE_URL',
-  'OPENAI_MODEL',
-  'CHAT_WEBHOOK_HN',
-];
+export const REQUIRED_ENV = ['MONGODB_URI', 'CHAT_WEBHOOK_HN'];
 
 export function assertEnv() {
   const missing = REQUIRED_ENV.filter((k) => !process.env[k]);
@@ -23,8 +20,48 @@ export function assertEnv() {
   }
 }
 
+// Build the LLM summarizer backends from whichever providers are configured.
+// Both may be present → the router round-robins between them and falls back on
+// failure. At least one must be configured.
+function buildSummarizer() {
+  const backends = [];
+
+  if (process.env.OPENAI_API_KEY && process.env.OPENAI_BASE_URL && process.env.OPENAI_MODEL) {
+    backends.push({
+      name: 'openai',
+      summarize: createSummarizer({
+        client: createLLMClient(),
+        model: process.env.OPENAI_MODEL,
+      }),
+    });
+  }
+
+  if (process.env.ANTHROPIC_AUTH_TOKEN && process.env.ANTHROPIC_BASE_URL && process.env.ANTHROPIC_MODEL) {
+    backends.push({
+      name: 'anthropic',
+      summarize: createAnthropicSummarizer({
+        client: createAnthropicClient(),
+        model: process.env.ANTHROPIC_MODEL,
+      }),
+    });
+  }
+
+  if (backends.length === 0) {
+    throw new Error(
+      'No LLM backend configured: set OPENAI_API_KEY/OPENAI_BASE_URL/OPENAI_MODEL ' +
+        'and/or ANTHROPIC_AUTH_TOKEN/ANTHROPIC_BASE_URL/ANTHROPIC_MODEL',
+    );
+  }
+
+  logger.info(`summarizer backends: ${backends.map((b) => b.name).join(' + ')}`);
+  return createSummarizerRouter({ backends, logger });
+}
+
 export async function buildPipeline() {
   assertEnv();
+
+  // Build the summarizer first so a provider misconfig fails before touching Mongo.
+  const summarizer = buildSummarizer();
 
   await connectMongo(process.env.MONGODB_URI, process.env.MONGODB_DB || 'hacker_news');
   await models.ensureIndexes();
@@ -35,7 +72,7 @@ export async function buildPipeline() {
   return createPipeline({
     hnClient: createHnClient({ timeoutMs, source: process.env.HN_SOURCE || 'top' }),
     articleExtractor: createArticleExtractor({ timeoutMs, maxChars: maxContentChars }),
-    summarizer: createSummarizer({ client: createLLMClient(), model: process.env.OPENAI_MODEL }),
+    summarizer,
     chatNotifier: createChatNotifier({ webhookUrl: process.env.CHAT_WEBHOOK_HN }),
     models,
     logger,

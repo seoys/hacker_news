@@ -8,7 +8,7 @@ Hacker News 신규 글을 30분마다 수집해 제목을 한국어로 번역하
 
 - Node.js 22 LTS
 - 접근 가능한 MongoDB
-- OpenAI 호환 Chat Completions API 키/프록시
+- OpenAI 호환 Chat Completions 또는 Anthropic Messages API 키/프록시 (최소 1개, 둘 다도 가능)
 - Slack incoming webhook URL
 
 ## 설정
@@ -70,9 +70,11 @@ NAS 호스트에서 `curl http://<nas-ip>:PORT/health` 를 직접 하고 싶을 
 | 변수 | 필수 | 설명 |
 |---|---|---|
 | `MONGODB_URI` | ✅ | 예 `mongodb://user:pass@mongo-container:27017/?authSource=admin` (URL 인코딩된 비밀번호) |
-| `OPENAI_API_KEY` / `OPENAI_BASE_URL` / `OPENAI_MODEL` | ✅ | OpenAI 호환 Chat Completions |
 | `CHAT_WEBHOOK_HN` | ✅ | Slack incoming webhook URL (`https://hooks.slack.com/services/...`) |
 | `MONGO_NETWORK` | ✅ | 기존 MongoDB 컨테이너가 붙어있는 docker 네트워크 이름. 확인: `docker inspect mongo-container --format '{{json .NetworkSettings.Networks}}'` |
+| LLM (아래 중 **최소 1개** 세트) | ✅ | OpenAI·Anthropic 둘 다 설정하면 항목마다 번갈아 쓰고, 한쪽 실패 시 다른 쪽으로 폴백 |
+| `OPENAI_API_KEY` / `OPENAI_BASE_URL` / `OPENAI_MODEL` | | OpenAI 호환 Chat Completions 백엔드 |
+| `ANTHROPIC_AUTH_TOKEN` / `ANTHROPIC_BASE_URL` / `ANTHROPIC_MODEL` | | Anthropic Messages API 백엔드 (게이트웨이는 `Authorization: Bearer` 방식) |
 | `MONGODB_DB` | | 기본 `hacker_news` |
 | `HN_SOURCE` | | `top`(기본) / `new` / `best` — HN 스토리 목록 소스 |
 | `HN_MIN_SCORE` | | 이 점수 미만 항목은 LLM 요약 없이 스킵. 기본 `0`(끄기). 예 `30`, `50` |
@@ -130,7 +132,15 @@ docker inspect --format '{{.State.Health.Status}}' hacker-news-digest   # health
 `RUN_ON_START=true`면 배포 직후 한 번 돌면서 Slack 채널에 다이제스트가 도착한다.
 크론(`HN_CRON`)이 이후 30분마다 반복한다.
 
-## LLM 공급자 주의
+## LLM 공급자
 
-`eng` 프로젝트와 동일하게 **OpenAI 호환 Chat Completions API**를 쓴다 (Anthropic 아님).
-`OPENAI_API_KEY`, `OPENAI_BASE_URL`, `OPENAI_MODEL`로 설정한다.
+두 백엔드를 지원하고, 설정된 것만 자동으로 활성화된다.
+
+- **OpenAI 호환 Chat Completions** — `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `OPENAI_MODEL`.
+  강제 function-call 로 `{ titleKo, summaryKo }` 를 받는다.
+- **Anthropic Messages API** — `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_BASE_URL`, `ANTHROPIC_MODEL`.
+  `@anthropic-ai/sdk` + 강제 tool use. 토큰은 `Authorization: Bearer` 로 전송된다.
+
+둘 다 설정하면 `summarizerRouter` 가 **항목마다 번갈아**(round-robin) 쓰고,
+호출이 실패하면 **다른 백엔드로 폴백**한다. 한쪽만 설정하면 폴백 없이 그 백엔드만 쓴다.
+아무것도 설정 안 하면 기동 시 `No LLM backend configured` 로 실패한다.

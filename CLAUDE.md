@@ -48,16 +48,20 @@ lint 스크립트는 없다.
 - `src/db/mongo.js` — 지연 초기화 Mongo 싱글턴 (`connectMongo`/`getDb`/`closeMongo`).
 - `src/services/hnClient.js` — HN Firebase API. `fetchStoryIds()`(`source`: top/new/best) + `fetchItem(id)`. 요청당 1회 재시도.
 - `src/services/articleExtractor.js` — `@extractus/article-extractor`. 실패/빈 본문 시 `null` (throw 안 함).
-- `src/services/llmClient.js` — OpenAI SDK 클라이언트. **OpenAI 호환 Chat Completions, Anthropic 아님.**
-- `src/services/summarizer.js` — 강제 tool-call `summarize_article` → `{ titleKo, summaryKo }`. 1회 재시도.
+- `src/services/llmClient.js` — OpenAI SDK 클라이언트 (OpenAI 호환 Chat Completions).
+- `src/services/summarizer.js` — OpenAI 백엔드. 강제 function-call `summarize_article` → `{ titleKo, summaryKo }`. 1회 재시도.
+- `src/services/anthropicClient.js` / `anthropicSummarizer.js` — Anthropic 백엔드. `@anthropic-ai/sdk` Messages API, 강제 tool use. env(`ANTHROPIC_AUTH_TOKEN`/`ANTHROPIC_BASE_URL`)로 게이트웨이 인증.
+- `src/services/summarizerRouter.js` — 여러 백엔드를 round-robin + 실패 시 폴백으로 묶음. `wire.js`가 설정된 provider로 구성.
 - `src/services/digestFormat.js` — `formatDigest(items, now)` → 메시지 문자열 배열 (순수). Slack 마크업: 링크 `<url|label>`, 볼드 `*text*`.
 - `src/services/chatNotifier.js` — 다이제스트를 Slack incoming webhook에 JSON body(`{"text":...}`, `application/json`) POST. 200이면 성공, 4xx면 에러 본문 포함해 throw.
 - `src/cron.js` — `guardReentrancy` (비재진입) + `startCron` (node-cron).
 
 ## LLM provider note
 
-`eng`와 동일하게 **OpenAI 호환 Chat Completions API**를 쓴다 (Anthropic/Claude 아님).
-`llmClient.js` / `summarizer.js`를 수정할 때 Anthropic SDK 관례를 가정하지 말 것.
+두 백엔드 지원: **OpenAI 호환 Chat Completions**(`OPENAI_*`)와 **Anthropic Messages API**(`ANTHROPIC_*`).
+설정된 것만 활성화, 둘 다면 round-robin + 폴백. `llmClient.js`/`summarizer.js`는 OpenAI SDK
+관례(Chat Completions, `tool_choice`), `anthropicSummarizer.js`는 Anthropic SDK 관례(Messages API,
+`content[].type === 'tool_use'`)를 따른다 — 섞지 말 것.
 
 ## Docs
 
